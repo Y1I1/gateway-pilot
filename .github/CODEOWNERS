@@ -1,0 +1,4 @@
+# Team-lead stand-in for this personal pilot (replace with @ORG/team-lead in a real org).
+.github/workflows/ @Y1I1
+.github/gateway/ @Y1I1
+.github/CODEOWNERS @Y1I1

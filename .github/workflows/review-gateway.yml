@@ -1,0 +1,153 @@
+name: review-gateway
+
+# pull_request, not pull_request_target: see review-gateway DEVLOG.md.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  pull_request_review:
+    types: [submitted, dismissed]
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: [CI]
+    types: [completed]
+  merge_group:
+    types: [checks_requested]
+
+permissions: {}
+
+concurrency:
+  group: >-
+    review-gateway-${{
+      github.event.pull_request.number
+      || github.event.workflow_run.pull_requests[0].number
+      || github.event.merge_group.head_ref
+      || github.run_id
+    }}
+  cancel-in-progress: false
+
+jobs:
+  evaluate:
+    name: evaluate merge policy
+    if: >-
+      github.event_name == 'merge_group'
+      || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request')
+      || ((github.event_name == 'pull_request' || github.event_name == 'pull_request_review')
+          && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
+      checks: read
+    outputs:
+      decisions: ${{ steps.evaluate.outputs.decisions }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.10"
+          enable-cache: true
+      - run: uv sync --locked --no-dev --project .github/gateway
+
+      - name: Find pull requests to evaluate
+        id: targets
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          WR_PRS: ${{ join(github.event.workflow_run.pull_requests.*.number, ' ') }}
+          WR_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          WR_HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          WR_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          MG_HEAD_REF: ${{ github.event.merge_group.head_ref }}
+          MG_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+        run: |
+          prs=""
+          status_sha=""
+          case "$EVENT" in
+            pull_request|pull_request_review)
+              prs="$PR_NUMBER"
+              ;;
+            workflow_run)
+              prs="$WR_PRS"
+              if [ -z "$prs" ]; then
+                prs=$(gh api -X GET "repos/$REPO/pulls" \
+                  -f state=open -f head="$WR_HEAD_OWNER:$WR_HEAD_BRANCH" -f per_page=100 \
+                  --jq '[.[] | select(.head.sha == env.WR_HEAD_SHA) | .number] | join(" ")')
+              fi
+              ;;
+            merge_group)
+              status_sha="$MG_HEAD_SHA"
+              if [[ "$MG_HEAD_REF" =~ /pr-([0-9]+)-[0-9a-f]+$ ]]; then
+                prs="${BASH_REMATCH[1]}"
+              else
+                gh api -X POST "repos/$REPO/statuses/$MG_HEAD_SHA" \
+                  -f state=failure -f context=review-gateway \
+                  -f description="Could not determine the pull request for this merge group."
+              fi
+              ;;
+          esac
+          if [[ ! "$prs" =~ ^[0-9\ ]*$ ]]; then
+            echo "Unexpected PR list: $prs" >&2
+            exit 1
+          fi
+          echo "prs=$prs" >> "$GITHUB_OUTPUT"
+          echo "status_sha=$status_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Evaluate and post commit status
+        id: evaluate
+        if: steps.targets.outputs.prs != ''
+        env:
+          PRS: ${{ steps.targets.outputs.prs }}
+          STATUS_SHA: ${{ steps.targets.outputs.status_sha }}
+        run: |
+          result=0
+          decisions="$RUNNER_TEMP/decisions.jsonl"
+          for pr in $PRS; do
+            args=(--repo "$REPO" --pr "$pr"
+                  --required-check lint --required-check unit
+                  --required-check integration --required-check acceptance
+                  --exclude-reviewer '*[bot]' --exclude-reviewer 'copilot*'
+                  --min-approvals 1
+                  --audit-out "$decisions")
+            if [ -n "$STATUS_SHA" ]; then
+              args+=(--status-sha "$STATUS_SHA")
+            fi
+            uv run --no-sync --project .github/gateway python -m gateway.run "${args[@]}" || result=1
+          done
+          if [ -s "$decisions" ]; then
+            delimiter="EOF_$(openssl rand -hex 16)"
+            { echo "decisions<<$delimiter"; cat "$decisions"; echo "$delimiter"; } >> "$GITHUB_OUTPUT"
+          fi
+          exit "$result"
+
+  audit:
+    name: record audit log
+    needs: evaluate
+    if: ${{ !cancelled() && needs.evaluate.outputs.decisions != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.10"
+          enable-cache: true
+      - run: uv sync --locked --no-dev --project .github/gateway
+      - name: Append decisions to gateway-audit
+        env:
+          DECISIONS: ${{ needs.evaluate.outputs.decisions }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s\n' "$DECISIONS" > "$RUNNER_TEMP/decisions.jsonl"
+          uv run --no-sync --project .github/gateway python -m gateway.audit append \
+            --branch gateway-audit --input "$RUNNER_TEMP/decisions.jsonl"
