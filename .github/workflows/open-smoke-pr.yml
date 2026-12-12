@@ -1,0 +1,34 @@
+name: open-smoke-pr
+
+# One-shot helper so a solo maintainer can approve as a non-author during the pilot smoke test.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  open:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Open throwaway PR as github-actions[bot]
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          stamp="${GITHUB_RUN_ID}"
+          branch="smoke/bot-${stamp}"
+          git checkout -B "$branch"
+          mkdir -p .github
+          echo "bot smoke ${stamp}" > ".github/smoke-bot-${stamp}.txt"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ".github/smoke-bot-${stamp}.txt"
+          git commit -m "smoke: bot-authored throwaway ${stamp}"
+          git push origin "HEAD:refs/heads/${branch}"
+          url=$(gh pr create --base main --head "$branch" \
+            --title "smoke: bot-authored ${stamp}" \
+            --body "Throwaway PR opened by github-actions[bot] so a human can Approve as a non-author.")
+          echo "PR=$url" >> "$GITHUB_STEP_SUMMARY"
+          echo "pr_url=$url" >> "$GITHUB_OUTPUT"
