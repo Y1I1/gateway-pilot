@@ -15,6 +15,15 @@ def test_health_and_ready(client: TestClient) -> None:
     assert client.get("/ready").json() == {"status": "ready"}
 
 
+def test_list_products_tag_filter(client: TestClient) -> None:
+    all_products = client.get("/v1/products").json()
+    assert len(all_products) == 3
+    apparel = client.get("/v1/products", params={"tag": "apparel"}).json()
+    assert {p["sku"] for p in apparel} == {"TEE-WAVE", "CAP-NAVY"}
+    empty = client.get("/v1/products", params={"tag": "missing"}).json()
+    assert empty == []
+
+
 def test_product_crud(client: TestClient) -> None:
     created = client.post(
         "/v1/products",
