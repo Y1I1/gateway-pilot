@@ -21,7 +21,7 @@ def create_app(catalog: CatalogStore | None = None) -> FastAPI:
 
     @app.get("/health")
     def health() -> dict[str, str]:
-        return {"status": "ok"}
+        return {"status": "ok", "version": __version__}
 
     @app.get("/ready")
     def ready(request: Request) -> dict[str, str]:
@@ -29,8 +29,8 @@ def create_app(catalog: CatalogStore | None = None) -> FastAPI:
         return {"status": "ready"}
 
     @app.get("/v1/products", response_model=list[Product])
-    def list_products(request: Request) -> list[Product]:
-        return request.app.state.store.list_products()
+    def list_products(request: Request, tag: str | None = None) -> list[Product]:
+        return request.app.state.store.list_products(tag=tag)
 
     @app.get("/v1/products/{product_id}", response_model=Product)
     def get_product(product_id: str, request: Request) -> Product:

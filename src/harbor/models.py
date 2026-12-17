@@ -13,6 +13,7 @@ class ProductCreate(BaseModel):
     name: NonEmpty
     price_cents: int = Field(ge=0, strict=True)
     stock: int = Field(ge=0, strict=True)
+    tags: list[NonEmpty] = Field(default_factory=list)
 
 
 class ProductUpdate(BaseModel):

@@ -1,6 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from harbor import __version__
 from harbor.api import create_app
 from harbor.store import CatalogStore
 
@@ -11,8 +12,22 @@ def client() -> TestClient:
 
 
 def test_health_and_ready(client: TestClient) -> None:
-    assert client.get("/health").json() == {"status": "ok"}
+    health = client.get("/health").json()
+    assert health["status"] == "ok"
     assert client.get("/ready").json() == {"status": "ready"}
+
+
+def test_list_products_tag_filter(client: TestClient) -> None:
+    all_products = client.get("/v1/products").json()
+    assert len(all_products) == 3
+    apparel = client.get("/v1/products", params={"tag": "apparel"}).json()
+    assert {p["sku"] for p in apparel} == {"TEE-WAVE", "CAP-NAVY"}
+    empty = client.get("/v1/products", params={"tag": "missing"}).json()
+    assert empty == []
+
+
+def test_health_reports_version(client: TestClient) -> None:
+    assert client.get("/health").json()["version"] == __version__
 
 
 def test_product_crud(client: TestClient) -> None:

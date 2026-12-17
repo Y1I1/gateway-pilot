@@ -14,9 +14,30 @@ from harbor.models import (
 )
 
 _SEED_PRODUCTS = [
-    Product(id="prd_1001", sku="MUG-BLUE", name="Harbor Blue Mug", price_cents=1200, stock=40),
-    Product(id="prd_1002", sku="TEE-WAVE", name="Wave Tee", price_cents=2500, stock=18),
-    Product(id="prd_1003", sku="CAP-NAVY", name="Navy Cap", price_cents=1800, stock=25),
+    Product(
+        id="prd_1001",
+        sku="MUG-BLUE",
+        name="Harbor Blue Mug",
+        price_cents=1200,
+        stock=40,
+        tags=["kitchen", "ceramic"],
+    ),
+    Product(
+        id="prd_1002",
+        sku="TEE-WAVE",
+        name="Wave Tee",
+        price_cents=2500,
+        stock=18,
+        tags=["apparel"],
+    ),
+    Product(
+        id="prd_1003",
+        sku="CAP-NAVY",
+        name="Navy Cap",
+        price_cents=1800,
+        stock=25,
+        tags=["apparel", "accessories"],
+    ),
 ]
 
 
@@ -34,9 +55,13 @@ class CatalogStore:
         self._products: dict[str, Product] = {p.id: deepcopy(p) for p in _SEED_PRODUCTS}
         self._orders: dict[str, Order] = {}
 
-    def list_products(self) -> list[Product]:
+    def list_products(self, tag: str | None = None) -> list[Product]:
         with self._lock:
-            return sorted(self._products.values(), key=lambda p: p.id)
+            products = list(self._products.values())
+            if tag is not None:
+                needle = tag.casefold()
+                products = [p for p in products if any(t.casefold() == needle for t in p.tags)]
+            return sorted(products, key=lambda p: p.id)
 
     def get_product(self, product_id: str) -> Product:
         with self._lock:

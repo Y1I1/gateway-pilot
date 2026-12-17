@@ -15,6 +15,14 @@ def test_seed_products(catalog: CatalogStore) -> None:
     assert products[0].sku == "CAP-NAVY" or any(p.sku == "MUG-BLUE" for p in products)
 
 
+def test_list_products_filters_by_tag(catalog: CatalogStore) -> None:
+    apparel = catalog.list_products(tag="apparel")
+    assert {p.sku for p in apparel} == {"TEE-WAVE", "CAP-NAVY"}
+    kitchen = catalog.list_products(tag="KITCHEN")
+    assert [p.sku for p in kitchen] == ["MUG-BLUE"]
+    assert catalog.list_products(tag="no-such-tag") == []
+
+
 def test_create_and_get_product(catalog: CatalogStore) -> None:
     created = catalog.create_product(
         ProductCreate(sku="PIN-GOLD", name="Gold Pin", price_cents=900, stock=10)
