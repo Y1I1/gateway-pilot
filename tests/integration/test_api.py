@@ -65,3 +65,4 @@ def test_meta(client: TestClient) -> None:
     body = client.get("/v1/meta").json()
     assert body["service"] == "harbor-catalog"
     assert "version" in body
+    assert body["currency"] == "GBP"
