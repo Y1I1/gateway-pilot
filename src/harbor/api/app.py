@@ -21,7 +21,7 @@ def create_app(catalog: CatalogStore | None = None) -> FastAPI:
 
     @app.get("/health")
     def health() -> dict[str, str]:
-        return {"status": "ok"}
+        return {"status": "ok", "version": __version__}
 
     @app.get("/ready")
     def ready(request: Request) -> dict[str, str]:
