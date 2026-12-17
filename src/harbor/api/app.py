@@ -66,7 +66,7 @@ def create_app(catalog: CatalogStore | None = None) -> FastAPI:
 
     @app.get("/v1/meta")
     def meta() -> dict[str, str]:
-        return {"service": "harbor-catalog", "version": __version__}
+        return {"service": "harbor-catalog", "version": __version__, "currency": "GBP"}
 
     return app
 
