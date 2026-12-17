@@ -48,6 +48,13 @@ def create_app(catalog: CatalogStore | None = None) -> FastAPI:
     def delete_product(product_id: str, request: Request) -> None:
         request.app.state.store.delete_product(product_id)
 
+    @app.get("/v1/products/sku/{sku}", response_model=Product)
+    def get_product_by_sku(sku: str, request: Request) -> Product:
+        for product in request.app.state.store.list_products():
+            if product.sku == sku:
+                return product
+        raise NotFoundError(sku)
+
     @app.get("/v1/orders", response_model=list[Order])
     def list_orders(request: Request) -> list[Order]:
         return request.app.state.store.list_orders()
