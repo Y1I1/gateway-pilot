@@ -24,6 +24,12 @@ class ProductUpdate(BaseModel):
     stock: int | None = Field(default=None, ge=0, strict=True)
 
 
+class Restock(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    quantity: int = Field(ge=1, strict=True)
+
+
 class Product(ProductCreate):
     id: str
 

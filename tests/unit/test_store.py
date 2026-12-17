@@ -68,3 +68,13 @@ def test_order_insufficient_stock(catalog: CatalogStore) -> None:
                 items=[OrderItem(product_id="prd_1002", quantity=10_000)],
             )
         )
+
+
+def test_restock_adds_stock(catalog: CatalogStore) -> None:
+    before = catalog.get_product("prd_1003").stock
+    assert catalog.restock_product("prd_1003", 5).stock == before + 5
+
+
+def test_restock_unknown_product(catalog: CatalogStore) -> None:
+    with pytest.raises(NotFoundError):
+        catalog.restock_product("prd_missing", 1)

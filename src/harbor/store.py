@@ -89,6 +89,15 @@ class CatalogStore:
             self._products[product_id] = updated
             return deepcopy(updated)
 
+    def restock_product(self, product_id: str, quantity: int) -> Product:
+        with self._lock:
+            current = self._products.get(product_id)
+            if current is None:
+                raise NotFoundError(product_id)
+            updated = current.model_copy(update={"stock": current.stock + quantity})
+            self._products[product_id] = updated
+            return deepcopy(updated)
+
     def delete_product(self, product_id: str) -> None:
         with self._lock:
             if product_id not in self._products:
