@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Review desk · review-gateway</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12,28 +13,18 @@
 <body>
 <div id="mode" class="mode" role="status"></div>
 <div class="shell">
-  <aside class="rail" aria-label="Pull requests waiting for review">
+  <aside class="rail" aria-label="Pull requests">
     <h1 class="brand">Review desk</h1>
     <p class="brand-sub">Changes held by review-gateway until a human signs off.</p>
-    <div id="queue" class="queue"><p class="muted">Loading open pull requests…</p></div>
-    <button id="audit-btn" class="rail-link" type="button">Open the audit log</button>
+    <div id="queue" class="queue"><p class="muted">Loading pull requests…</p></div>
+    <button id="audit-btn" class="rail-link" type="button">Open the full audit log</button>
     <p id="config" class="rail-foot"></p>
   </aside>
-  <main class="desk">
-    <div id="deck-head" class="deck-head"></div>
-    <div class="stack">
-      <article id="card" class="card" tabindex="-1" aria-live="polite">
-        <div class="card-empty">
-          <p>Pick a pull request on the left to start reviewing it, one card at a time.</p>
-        </div>
-      </article>
+  <main class="desk" id="desk">
+    <div class="welcome">
+      <h2>Pick a pull request to review</h2>
+      <p>Each one opens as a short run of review boxes: what changed, piece by piece, then the tests, the gateway's verdict, the audit trail and your decision.</p>
     </div>
-    <nav class="controls" aria-label="Card navigation">
-      <button id="prev" type="button" disabled>Previous card</button>
-      <ol id="steps" class="steps"></ol>
-      <button id="next" type="button" disabled>Next card</button>
-    </nav>
-    <p class="hint">Use the arrow keys to move between cards.</p>
   </main>
 </div>
 <script src="/app.js"></script>
