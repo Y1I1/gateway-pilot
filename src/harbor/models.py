@@ -26,6 +26,7 @@ class ProductUpdate(BaseModel):
 
 class Product(ProductCreate):
     id: str
+    archived: bool = False
 
 
 class OrderStatus(StrEnum):

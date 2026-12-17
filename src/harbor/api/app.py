@@ -3,7 +3,7 @@ from fastapi.responses import JSONResponse
 
 from harbor import __version__
 from harbor.models import Order, OrderCreate, Product, ProductCreate, ProductUpdate
-from harbor.store import CatalogStore, ConflictError, NotFoundError
+from harbor.store import CatalogStore, ConflictError, ForbiddenError, NotFoundError
 from harbor.store import store as default_store
 
 
@@ -18,6 +18,10 @@ def create_app(catalog: CatalogStore | None = None) -> FastAPI:
     @app.exception_handler(ConflictError)
     async def conflict(_request: Request, exc: ConflictError) -> JSONResponse:
         return JSONResponse({"detail": str(exc)}, status_code=409)
+
+    @app.exception_handler(ForbiddenError)
+    async def forbidden(_request: Request, exc: ForbiddenError) -> JSONResponse:
+        return JSONResponse({"detail": str(exc)}, status_code=403)
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -43,6 +47,10 @@ def create_app(catalog: CatalogStore | None = None) -> FastAPI:
     @app.patch("/v1/products/{product_id}", response_model=Product)
     def update_product(product_id: str, body: ProductUpdate, request: Request) -> Product:
         return request.app.state.store.update_product(product_id, body)
+
+    @app.post("/v1/products/{product_id}/archive", response_model=Product)
+    def archive_product(product_id: str, request: Request) -> Product:
+        return request.app.state.store.archive_product(product_id)
 
     @app.delete("/v1/products/{product_id}", status_code=204)
     def delete_product(product_id: str, request: Request) -> None:
