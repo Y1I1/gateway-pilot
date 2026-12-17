@@ -49,6 +49,10 @@ class ConflictError(RuntimeError):
     pass
 
 
+class ForbiddenError(PermissionError):
+    pass
+
+
 class CatalogStore:
     def __init__(self) -> None:
         self._lock = Lock()
@@ -83,11 +87,22 @@ class CatalogStore:
             current = self._products.get(product_id)
             if current is None:
                 raise NotFoundError(product_id)
+            if current.archived:
+                raise ForbiddenError(f"product is archived: {product_id}")
             updated = current.model_copy(
                 update={k: v for k, v in data.model_dump().items() if v is not None}
             )
             self._products[product_id] = updated
             return deepcopy(updated)
+
+    def archive_product(self, product_id: str) -> Product:
+        with self._lock:
+            current = self._products.get(product_id)
+            if current is None:
+                raise NotFoundError(product_id)
+            archived = current.model_copy(update={"archived": True})
+            self._products[product_id] = archived
+            return deepcopy(archived)
 
     def delete_product(self, product_id: str) -> None:
         with self._lock:

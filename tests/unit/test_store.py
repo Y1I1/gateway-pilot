@@ -1,7 +1,7 @@
 import pytest
 
 from harbor.models import OrderCreate, OrderItem, OrderStatus, ProductCreate, ProductUpdate
-from harbor.store import CatalogStore, ConflictError, NotFoundError
+from harbor.store import CatalogStore, ConflictError, ForbiddenError, NotFoundError
 
 
 @pytest.fixture
@@ -68,3 +68,9 @@ def test_order_insufficient_stock(catalog: CatalogStore) -> None:
                 items=[OrderItem(product_id="prd_1002", quantity=10_000)],
             )
         )
+
+
+def test_archived_product_is_read_only(catalog: CatalogStore) -> None:
+    assert catalog.archive_product("prd_1002").archived is True
+    with pytest.raises(ForbiddenError):
+        catalog.update_product("prd_1002", ProductUpdate(stock=1))
