@@ -304,6 +304,9 @@ def pr_summary(pr: Mapping[str, Any]) -> dict[str, Any]:
         "head_sha": pr["head"]["sha"],
         "updated_at": pr.get("updated_at"),
         "draft": pr.get("draft", False),
+        "state": pr.get("state"),
+        "merged_at": pr.get("merged_at"),
+        "merged_by": (pr.get("merged_by") or {}).get("login"),
     }
 
 
@@ -434,7 +437,15 @@ class App:
         }
 
     def queue(self) -> dict[str, Any]:
-        prs = self.gh.get(f"/repos/{self.repo}/pulls", {"state": "open", "per_page": "100"})
+        """Open PRs waiting for review, then the most recently closed ones (for their history)."""
+        open_prs = self.gh.get(f"/repos/{self.repo}/pulls", {"state": "open", "per_page": "100"})
+        closed = self.gh.get(
+            f"/repos/{self.repo}/pulls",
+            {"state": "closed", "sort": "updated", "direction": "desc", "per_page": "5"},
+        )
+        return {"meta": self.meta(), "prs": self._items(open_prs), "closed": self._items(closed)}
+
+    def _items(self, prs: list[dict[str, Any]]) -> list[dict[str, Any]]:
         items = []
         for pr in prs:
             statuses = self.gh.get(
@@ -448,7 +459,7 @@ class App:
                     "gateway_text": posted["description"] if posted else "No gateway status yet.",
                 }
             )
-        return {"meta": self.meta(), "prs": items}
+        return items
 
 
 def make_handler(app: App) -> type[BaseHTTPRequestHandler]:

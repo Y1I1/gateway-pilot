@@ -65,15 +65,21 @@ async function loadQueue() {
     showMode(data.meta);
     const q = $("queue");
     q.replaceChildren();
-    if (!data.prs.length) q.append(h("p", { class: "muted", text: "No open pull requests. Nothing is waiting for review." }));
-    for (const pr of data.prs) {
-      q.append(h("button", {
-        class: `q-item ${pr.gateway}`, type: "button", "data-pr": pr.number,
+    if (!data.prs.length) q.append(h("p", { class: "muted", text: "No open pull requests are waiting for review." }));
+    const item = (pr) =>
+      h("button", {
+        class: `q-item ${pr.gateway}${pr.state === "closed" ? " closed" : ""}`, type: "button", "data-pr": pr.number,
         onclick: () => openPR(pr.number),
       },
         h("span", { class: "t", text: `#${pr.number} ${pr.title}` }),
-        h("span", { class: "s", text: `${VERDICT[pr.gateway] || pr.gateway} · ${pr.author}${pr.author_is_bot ? " (bot)" : ""}` }),
-      ));
+        h("span", { class: "s", text: pr.state === "closed"
+          ? `${pr.merged_at ? `Merged ${when(pr.merged_at)}` : "Closed without merging"} · ${pr.author}${pr.author_is_bot ? " (bot)" : ""}`
+          : `${VERDICT[pr.gateway] || pr.gateway} · ${pr.author}${pr.author_is_bot ? " (bot)" : ""}` }),
+      );
+    data.prs.forEach((pr) => q.append(item(pr)));
+    if (data.closed.length) {
+      q.append(h("h2", { class: "q-head", text: "Recently closed" }));
+      data.closed.forEach((pr) => q.append(item(pr)));
     }
   } catch (err) {
     $("queue").replaceChildren(h("p", { class: "error-box", text: `Could not load pull requests: ${err.message}` }));
@@ -113,7 +119,7 @@ function buildCards(d) {
   cards.push({ label: "Tests", render: () => testsCard(d) });
   cards.push({ label: "Gateway verdict", render: () => verdictCard(d) });
   cards.push({ label: "Audit trail", render: () => auditCard(d) });
-  cards.push({ label: "Your decision", render: () => decisionCard(d) });
+  cards.push({ label: d.pr.state === "closed" ? "Outcome" : "Your decision", render: () => decisionCard(d) });
   return cards;
 }
 
@@ -140,6 +146,7 @@ function overviewCard(d) {
       h("dt", { text: "Author" }), h("dd", {}, p.author, p.author_is_bot ? h("span", { class: "tag bot", text: "bot / AI agent" }) : h("span", { class: "tag", text: "human" })),
       h("dt", { text: "Size" }), h("dd", {}, h("span", { class: "plus", text: `+${p.additions}` }), " ", h("span", { class: "minus", text: `−${p.deletions}` }), ` across ${p.changed_files} files`),
       h("dt", { text: "Opened" }), h("dd", { text: when(p.created_at) }),
+      p.state === "closed" ? [h("dt", { text: "Outcome" }), h("dd", { text: p.merged_at ? `Merged ${when(p.merged_at)}${p.merged_by ? ` by ${p.merged_by}` : ""}` : "Closed without merging" })] : null,
       h("dt", { text: "Files" }), h("dd", {}, h("ul", { style: "margin:0;padding-left:1.1rem" },
         d.files.map((f) => h("li", {}, h("span", { class: "code", text: f.filename }), ` ${f.status}`))))),
     p.body ? h("div", {}, h("p", { class: "note", text: "The author's description, as written on GitHub:" }), h("div", { class: "body-text", text: p.body })) : h("p", { class: "note", text: "The author wrote no description." }),
@@ -232,6 +239,12 @@ function decisionCard(d) {
     "The required tests passed on this commit.",
     bot ? "I am approving as a human, knowing this code was written by an AI agent." : "I am not the author of this change.",
   ];
+  if (p.state === "closed") {
+    return [kind("Outcome"),
+      h("h3", { text: p.merged_at ? `Merged ${when(p.merged_at)}${p.merged_by ? ` by ${p.merged_by}` : ""}` : "Closed without merging" }),
+      h("p", { class: "lede", text: "This pull request is no longer open, so there is nothing left to decide. The cards before this one show what the gateway saw and recorded." }),
+      h("p", {}, h("a", { class: "cta secondary", href: p.url, target: "_blank", rel: "noopener", text: "Open the pull request" }))];
+  }
   return [
     kind("Your decision"),
     h("h3", { text: "Approve or request changes on GitHub" }),

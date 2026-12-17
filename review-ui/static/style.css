@@ -164,3 +164,5 @@ a { color: inherit; }
   .card { padding: 1.25rem 1rem 1.5rem 2.75rem; max-height: none; }
   .desk { padding: 1rem; }
 }
+.q-head { font-size: .95rem; font-weight: 600; color: #b9c4d9; margin: 1rem 0 0; }
+.q-item.closed { opacity: .8; }
