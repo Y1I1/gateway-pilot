@@ -2,14 +2,18 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from harbor import __version__
+from harbor.api.admin import router as admin_router
 from harbor.models import Order, OrderCreate, Product, ProductCreate, ProductUpdate
+from harbor.settings import Settings, load_settings
 from harbor.store import CatalogStore, ConflictError, NotFoundError
 from harbor.store import store as default_store
 
 
-def create_app(catalog: CatalogStore | None = None) -> FastAPI:
+def create_app(catalog: CatalogStore | None = None, settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="Harbor Catalog", version=__version__)
     app.state.store = catalog or default_store
+    app.state.settings = settings or load_settings()
+    app.include_router(admin_router)
 
     @app.exception_handler(NotFoundError)
     async def not_found(_request: Request, exc: NotFoundError) -> JSONResponse:
@@ -65,8 +69,8 @@ def create_app(catalog: CatalogStore | None = None) -> FastAPI:
         return request.app.state.store.cancel_order(order_id)
 
     @app.get("/v1/meta")
-    def meta() -> dict[str, str]:
-        return {"service": "harbor-catalog", "version": __version__}
+    def meta(request: Request) -> dict[str, str]:
+        return {"service": request.app.state.settings.service_name, "version": __version__}
 
     return app
 
