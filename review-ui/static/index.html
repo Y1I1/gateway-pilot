@@ -7,26 +7,50 @@
 <title>Review desk · review-gateway</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;800&family=Atkinson+Hyperlegible+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Atkinson+Hyperlegible+Next:wght@400;600;700&family=Atkinson+Hyperlegible+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<div id="mode" class="mode" role="status"></div>
-<div class="shell">
-  <aside class="rail" aria-label="Pull requests">
-    <h1 class="brand">Review desk</h1>
-    <p class="brand-sub">Changes held by review-gateway until a human signs off.</p>
-    <div id="queue" class="queue"><p class="muted">Loading pull requests…</p></div>
-    <button id="audit-btn" class="rail-link" type="button">Open the full audit log</button>
-    <p id="config" class="rail-foot"></p>
-  </aside>
-  <main class="desk" id="desk">
-    <div class="welcome">
-      <h2>Pick a pull request to review</h2>
-      <p>Each one opens as a short run of review boxes: what changed, piece by piece, then the tests, the gateway's verdict, the audit trail and your decision.</p>
+<div class="app">
+  <aside class="nav" aria-label="Main">
+    <a class="logo" href="#" id="home-link">
+      <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="9" class="logo-bg"/><path d="M9.5 16.5l4.5 4.5 8.5-9.5" class="logo-tick"/></svg>
+      <span>Review desk</span>
+    </a>
+    <nav class="nav-links">
+      <button type="button" id="nav-board" class="nav-link" aria-current="page">Board</button>
+      <button type="button" id="nav-audit" class="nav-link">Audit log</button>
+    </nav>
+    <div class="nav-foot">
+      <p id="mode" class="mode" role="status"></p>
+      <p id="config" class="policy"></p>
     </div>
+  </aside>
+  <main class="main">
+    <header class="hero" id="hero">
+      <p class="hero-hello">Review desk</p>
+      <h1 class="hero-line" id="hero-line">Loading the review queue…</h1>
+      <ul class="hero-stats" id="hero-stats"></ul>
+    </header>
+    <section id="view" class="view" aria-live="polite"></section>
   </main>
 </div>
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
+  <div class="drawer-top">
+    <div id="drawer-tags" class="tags"></div>
+    <button type="button" class="icon-btn" id="drawer-close" aria-label="Close">
+      <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>
+    </button>
+  </div>
+  <h2 id="drawer-title" class="drawer-title" tabindex="-1"></h2>
+  <div id="drawer-body" class="drawer-body"></div>
+  <div class="drawer-foot">
+    <button type="button" class="btn ghost" id="drawer-prev">Previous card</button>
+    <span id="drawer-pos" class="drawer-pos"></span>
+    <button type="button" class="btn" id="drawer-next">Next card</button>
+  </div>
+</aside>
 <script src="/app.js"></script>
 </body>
 </html>

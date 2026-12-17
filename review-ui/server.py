@@ -295,6 +295,27 @@ def explain(codes: list[str]) -> list[dict[str, str]]:
     ]
 
 
+HUMAN_CODES = {
+    "NO_HUMAN_APPROVAL",
+    "INSUFFICIENT_APPROVALS",
+    "STALE_APPROVAL",
+    "SELF_APPROVAL",
+    "BOT_APPROVAL",
+    "EXCLUDED_REVIEWER",
+}
+
+
+def lane(item: Mapping[str, Any]) -> str:
+    """Board column for a PR: done, ready, fix (author must act) or human (reviewer must act)."""
+    if item["state"] == "closed":
+        return "done"
+    if item["gateway"] == "success" and not item["codes"]:
+        return "ready"
+    if any(code not in HUMAN_CODES for code in item["codes"]):
+        return "fix"
+    return "human"
+
+
 def pr_summary(pr: Mapping[str, Any]) -> dict[str, Any]:
     return {
         "number": pr["number"],
@@ -443,22 +464,40 @@ class App:
             f"/repos/{self.repo}/pulls",
             {"state": "closed", "sort": "updated", "direction": "desc", "per_page": "5"},
         )
-        return {"meta": self.meta(), "prs": self._items(open_prs), "closed": self._items(closed)}
+        return {
+            "meta": self.meta(),
+            "prs": self._items(open_prs, recheck=True),
+            "closed": self._items(closed, recheck=False),
+        }
 
-    def _items(self, prs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    def _items(self, prs: list[dict[str, Any]], *, recheck: bool) -> list[dict[str, Any]]:
         items = []
         for pr in prs:
+            head = pr["head"]["sha"]
             statuses = self.gh.get(
-                f"/repos/{self.repo}/commits/{pr['head']['sha']}/statuses", {"per_page": "100"}
+                f"/repos/{self.repo}/commits/{head}/statuses", {"per_page": "100"}
             )
             posted = next((s for s in statuses if s.get("context") == CONTEXT), None)
-            items.append(
-                {
-                    **pr_summary(pr),
-                    "gateway": posted["state"] if posted else "none",
-                    "gateway_text": posted["description"] if posted else "No gateway status yet.",
-                }
-            )
+            item = {
+                **pr_summary(pr),
+                "note": (pr.get("body") or "").strip()[:160],
+                "gateway": posted["state"] if posted else "none",
+                "gateway_text": posted["description"] if posted else "No gateway status yet.",
+                "codes": [],
+            }
+            if recheck:
+                # Same policy code and data as the PR view, so the board's lanes match it.
+                reviews = self.gh.get(
+                    f"/repos/{self.repo}/pulls/{pr['number']}/reviews", {"per_page": "100"}
+                )
+                checks = self.gh.get(
+                    f"/repos/{self.repo}/commits/{head}/check-runs",
+                    {"filter": "latest", "per_page": "100"},
+                )["check_runs"]
+                decision = evaluate(snapshot_data(pr, reviews, checks), self.config)
+                item["codes"] = list(dict.fromkeys(r.code.value for r in decision.reasons))
+            item["lane"] = lane(item)
+            items.append(item)
         return items
 
 

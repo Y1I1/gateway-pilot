@@ -37,3 +37,11 @@ def test_offline_replays_only_what_was_recorded(tmp_path: Path):
         pass
     else:
         raise AssertionError("offline mode must not invent missing data")
+
+
+def test_board_lanes():
+    base = {"state": "open", "gateway": "failure", "codes": ["NO_HUMAN_APPROVAL"]}
+    assert server.lane(base) == "human"
+    assert server.lane({**base, "codes": ["NO_HUMAN_APPROVAL", "CHECK_FAILED"]}) == "fix"
+    assert server.lane({**base, "gateway": "success", "codes": []}) == "ready"
+    assert server.lane({**base, "state": "closed"}) == "done"
