@@ -70,11 +70,11 @@ class CatalogStore:
                 raise NotFoundError(product_id)
             return deepcopy(product)
 
-    def create_product(self, data: ProductCreate) -> Product:
+    def create_product(self, data: ProductCreate, owner_id: str = "mer_harbor") -> Product:
         with self._lock:
             if any(p.sku == data.sku for p in self._products.values()):
                 raise ConflictError(f"sku already exists: {data.sku}")
-            product = Product(id=f"prd_{uuid4().hex[:8]}", **data.model_dump())
+            product = Product(id=f"prd_{uuid4().hex[:8]}", owner_id=owner_id, **data.model_dump())
             self._products[product.id] = product
             return deepcopy(product)
 

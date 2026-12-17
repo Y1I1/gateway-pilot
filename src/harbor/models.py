@@ -26,6 +26,7 @@ class ProductUpdate(BaseModel):
 
 class Product(ProductCreate):
     id: str
+    owner_id: str = "mer_harbor"
 
 
 class OrderStatus(StrEnum):

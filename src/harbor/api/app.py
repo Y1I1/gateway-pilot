@@ -2,6 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from harbor import __version__
+from harbor.auth import Merchant
 from harbor.models import Order, OrderCreate, Product, ProductCreate, ProductUpdate
 from harbor.store import CatalogStore, ConflictError, NotFoundError
 from harbor.store import store as default_store
@@ -37,15 +38,15 @@ def create_app(catalog: CatalogStore | None = None) -> FastAPI:
         return request.app.state.store.get_product(product_id)
 
     @app.post("/v1/products", response_model=Product, status_code=201)
-    def create_product(body: ProductCreate, request: Request) -> Product:
-        return request.app.state.store.create_product(body)
+    def create_product(body: ProductCreate, request: Request, merchant: Merchant) -> Product:
+        return request.app.state.store.create_product(body, owner_id=merchant)
 
     @app.patch("/v1/products/{product_id}", response_model=Product)
     def update_product(product_id: str, body: ProductUpdate, request: Request) -> Product:
         return request.app.state.store.update_product(product_id, body)
 
     @app.delete("/v1/products/{product_id}", status_code=204)
-    def delete_product(product_id: str, request: Request) -> None:
+    def delete_product(product_id: str, request: Request, merchant: Merchant) -> None:
         request.app.state.store.delete_product(product_id)
 
     @app.get("/v1/orders", response_model=list[Order])
