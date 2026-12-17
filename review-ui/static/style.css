@@ -166,3 +166,12 @@ a { color: inherit; }
 }
 .q-head { font-size: .95rem; font-weight: 600; color: #b9c4d9; margin: 1rem 0 0; }
 .q-item.closed { opacity: .8; }
+
+/* Fit the desk to the window: the rail scrolls on its own, the card fills the stack. */
+@media (min-width: 861px) {
+  .shell { height: calc(100vh - 2.2rem); min-height: 0; }
+  .rail { overflow-y: auto; }
+  .desk { min-height: 0; }
+  .stack { min-height: 0; }
+  .card { min-height: 0; max-height: none; }
+}
