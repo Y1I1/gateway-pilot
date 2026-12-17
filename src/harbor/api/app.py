@@ -1,8 +1,9 @@
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Query, Request, Response
 from fastapi.responses import JSONResponse
 
 from harbor import __version__
 from harbor.models import Order, OrderCreate, Product, ProductCreate, ProductUpdate
+from harbor.pagination import MAX_PAGE_SIZE, page_count, paginate
 from harbor.store import CatalogStore, ConflictError, NotFoundError
 from harbor.store import store as default_store
 
@@ -29,8 +30,19 @@ def create_app(catalog: CatalogStore | None = None) -> FastAPI:
         return {"status": "ready"}
 
     @app.get("/v1/products", response_model=list[Product])
-    def list_products(request: Request, tag: str | None = None) -> list[Product]:
-        return request.app.state.store.list_products(tag=tag)
+    def list_products(
+        request: Request,
+        response: Response,
+        tag: str | None = None,
+        page: int = Query(default=1, ge=1),
+        page_size: int | None = Query(default=None, ge=1, le=MAX_PAGE_SIZE),
+    ) -> list[Product]:
+        products = request.app.state.store.list_products(tag=tag)
+        response.headers["X-Total-Count"] = str(len(products))
+        if page_size is None:
+            return products
+        response.headers["X-Page-Count"] = str(page_count(len(products), page_size))
+        return paginate(products, page, page_size)
 
     @app.get("/v1/products/{product_id}", response_model=Product)
     def get_product(product_id: str, request: Request) -> Product:

@@ -65,3 +65,22 @@ def test_meta(client: TestClient) -> None:
     body = client.get("/v1/meta").json()
     assert body["service"] == "harbor-catalog"
     assert "version" in body
+
+
+def test_products_paginated(client: TestClient) -> None:
+    response = client.get("/v1/products", params={"page": 1, "page_size": 2})
+    assert response.status_code == 200
+    assert response.headers["X-Total-Count"] == "3"
+    assert response.headers["X-Page-Count"] == "2"
+    body = response.json()
+    assert len(body) <= 2
+    assert body[0]["id"] == "prd_1001"
+
+
+def test_products_pagination_validation(client: TestClient) -> None:
+    assert client.get("/v1/products", params={"page": 0, "page_size": 2}).status_code == 422
+    assert client.get("/v1/products", params={"page_size": 500}).status_code == 422
+
+
+def test_products_unpaginated_by_default(client: TestClient) -> None:
+    assert len(client.get("/v1/products").json()) == 3
