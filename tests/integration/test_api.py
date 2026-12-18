@@ -65,3 +65,8 @@ def test_meta(client: TestClient) -> None:
     body = client.get("/v1/meta").json()
     assert body["service"] == "harbor-catalog"
     assert "version" in body
+
+
+def test_lookup_by_sku(client: TestClient) -> None:
+    assert client.get("/v1/products/sku/MUG-BLUE").json()["id"] == "prd_1001"
+    assert client.get("/v1/products/sku/NOPE").status_code == 404
