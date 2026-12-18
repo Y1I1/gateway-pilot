@@ -111,8 +111,7 @@ jobs:
           for pr in $PRS; do
             args=(--repo "$REPO" --pr "$pr"
                   --required-check lint --required-check unit
-                  --required-check integration
-                  # acceptance is flaky on cold runners; CI still runs it
+                  --required-check integration --required-check acceptance
                   --exclude-reviewer '*[bot]' --exclude-reviewer 'copilot*'
                   --min-approvals 1
                   --audit-out "$decisions")
